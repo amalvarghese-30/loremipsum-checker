@@ -30,10 +30,13 @@ class ProjectRepository
         $row = $stmt->fetch();
 
         if ($row) {
-            // Update name if changed
+            // Update name if changed and always bump updated_at for the new scan
             if (!empty($projectName) && $projectName !== $row['project_name']) {
                 $upd = QueryHelper::prepare($this->db, 'UPDATE projects SET project_name = ?, updated_at = NOW() WHERE id = ?');
                 $upd->execute([$projectName, $row['id']]);
+            } else {
+                $upd = QueryHelper::prepare($this->db, 'UPDATE projects SET updated_at = NOW() WHERE id = ?');
+                $upd->execute([$row['id']]);
             }
             return (int)$row['id'];
         }
@@ -59,6 +62,7 @@ class ProjectRepository
         $sql = '
             SELECT p.*,
                    s.id as latest_scan_id,
+                   s.scan_number as latest_scan_number,
                    s.status as latest_scan_status,
                    s.discovered_count,
                    s.processed_count,
@@ -69,7 +73,10 @@ class ProjectRepository
                    s.lorem_finding_count,
                    s.lorem_page_count,
                    s.lorem_occurrence_count,
-                   s.created_at as latest_scan_at
+                   s.started_at as latest_scan_started_at,
+                   s.completed_at as latest_scan_completed_at,
+                   s.created_at as latest_scan_at,
+                   (SELECT COUNT(*) FROM scans sc WHERE sc.project_id = p.id) as scan_count
             FROM projects p
             LEFT JOIN (
                 SELECT s1.*
@@ -86,7 +93,7 @@ class ProjectRepository
             $sql .= ' WHERE p.deleted_at IS NULL';
         }
 
-        $sql .= ' ORDER BY p.updated_at DESC';
+        $sql .= ' ORDER BY COALESCE(s.created_at, p.updated_at) DESC';
 
         $stmt = $this->db->query($sql);
         return $stmt->fetchAll();

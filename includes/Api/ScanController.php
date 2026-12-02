@@ -361,7 +361,7 @@ class ScanController
         }
 
         $scanId = (int)$scan['id'];
-        if (in_array($scan['status'], ['completed', 'failed', 'paused', 'cancelled'])) {
+        if (in_array($scan['status'], ['completed', 'failed', 'paused', 'pause_requested', 'cancelled', 'cancel_requested'], true)) {
             Response::error('Scan cannot be paused in its current state (' . $scan['status'] . ').');
         }
 
@@ -406,8 +406,12 @@ class ScanController
         }
 
         $scanId = (int)$scan['id'];
+        if (in_array($scan['status'], ['completed', 'failed', 'cancelled'], true)) {
+            Response::error('Scan is already in terminal state (' . $scan['status'] . ').');
+        }
+
+        // Mark cancel_requested first so any running worker loop sees it immediately
         $this->scanRepo->updateStatus($scanId, 'cancel_requested');
-        $this->logRepo->log($scanId, $projectId, 'WARNING', 'Cancellation requested by user', 'api');
 
         // Cleanly terminate worker PID if running locally and known
         if (!empty($scan['worker_pid'])) {
@@ -419,7 +423,21 @@ class ScanController
             }
         }
 
-        Response::success(['message' => 'Cancellation signal issued to worker']);
+        // Reset any in-flight 'processing' URLs back to 'pending' and clear worker PID
+        $this->urlRepo->resetProcessingToPending($scanId);
+        $this->scanRepo->updateHeartbeat($scanId, null);
+
+        // Finalize status as 'cancelled' with completed_at timestamp and reconcile partial counts
+        try {
+            $this->scanRepo->reconcileCounters($scanId, true);
+        } catch (\Throwable $e) {
+            // Non-fatal: still mark cancelled
+        }
+
+        $this->scanRepo->markCancelled($scanId);
+        $this->logRepo->log($scanId, $projectId, 'WARNING', 'Scan cancelled by user', 'api');
+
+        Response::success(['message' => 'Scan cancelled successfully', 'status' => 'cancelled']);
     }
 
     public function logs(): void

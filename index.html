@@ -1236,7 +1236,11 @@
       }
       html.dark .status-badge.s-completed { background: rgba(56, 217, 150, 0.12); border: 1px solid rgba(56, 217, 150, 0.28); color: #38d996; }
       html.dark .status-badge.s-failed { background: rgba(255, 101, 122, 0.12); border: 1px solid rgba(255, 101, 122, 0.28); color: #ff657a; }
-      html.dark .status-badge.s-paused { background: rgba(255, 191, 95, 0.12); border: 1px solid rgba(255, 191, 95, 0.28); color: #ffbf5f; }
+      html.dark .status-badge.s-cancelled { background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.28); color: #94a3b8; }
+      html.dark .status-badge.s-paused,
+      html.dark .status-badge.s-interrupted { background: rgba(255, 191, 95, 0.12); border: 1px solid rgba(255, 191, 95, 0.28); color: #ffbf5f; }
+      html.dark .status-badge.s-cancel_requested,
+      html.dark .status-badge.s-pause_requested { background: rgba(251, 146, 60, 0.14); border: 1px solid rgba(251, 146, 60, 0.32); color: #fb923c; }
       html.dark .status-badge.s-active,
       html.dark .status-badge.s-initializing,
       html.dark .status-badge.s-detecting_sitemap,
@@ -1252,7 +1256,11 @@
 
       html.light .status-badge.s-completed { background: #eaf8f1; border: 1px solid #a3e6c5; color: #065f46; }
       html.light .status-badge.s-failed { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
-      html.light .status-badge.s-paused { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+      html.light .status-badge.s-cancelled { background: #f1f5f9; border: 1px solid #cbd5e1; color: #475569; }
+      html.light .status-badge.s-paused,
+      html.light .status-badge.s-interrupted { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+      html.light .status-badge.s-cancel_requested,
+      html.light .status-badge.s-pause_requested { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; }
       html.light .status-badge.s-active,
       html.light .status-badge.s-initializing,
       html.light .status-badge.s-detecting_sitemap,
@@ -1264,6 +1272,74 @@
         background: #eaf3ff;
         border: 1px solid #bfd9f8;
         color: #0369a1;
+      }
+
+      /* Scan Run Tags & Previous Runs Panel */
+      .scan-run-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: var(--r-full);
+        font-size: 10px;
+        font-weight: 700;
+        font-family: 'DM Mono', monospace;
+        background: var(--surface-2);
+        border: 1px solid var(--border-2);
+        color: var(--text-secondary);
+      }
+      .scan-run-pill.is-live {
+        background: var(--accent-muted);
+        border-color: var(--accent-border);
+        color: var(--accent);
+      }
+      .history-group-label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-secondary);
+        margin: 14px 0 8px;
+        padding: 0 4px;
+      }
+      .history-group-label::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--border-1);
+      }
+      .prev-runs-panel {
+        margin-top: 12px;
+        padding: 12px;
+        border-radius: var(--r-md);
+        background: var(--surface-2);
+        border: 1px solid var(--border-1);
+      }
+      .prev-run-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: var(--r-sm);
+        background: var(--surface-1);
+        border: 1px solid var(--border-1);
+        margin-top: 6px;
+        font-size: 11px;
+      }
+      .live-report-banner {
+        margin-top: 14px;
+        padding: 12px 16px;
+        border-radius: var(--r-md);
+        background: var(--accent-muted);
+        border: 1px solid var(--accent-border);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
       }
 
       /* Report and Inspection Badges */
@@ -1938,7 +2014,7 @@
                         <label class="deploy-label" for="websiteUrl">Target Domain / URL</label>
                         <div style="position:relative;">
                           <i class="fas fa-link deploy-input-icon"></i>
-                          <input class="deploy-input has-icon" id="websiteUrl" name="website_url" placeholder="https://example.com" required type="url" />
+                          <input class="deploy-input has-icon" id="websiteUrl" name="website_url" placeholder="https://example.com" required type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" />
                         </div>
                       </div>
                       <div>
@@ -2115,6 +2191,8 @@
                     <option value="active">In progress</option>
                     <option value="completed">Completed</option>
                     <option value="paused">Paused</option>
+                    <option value="interrupted">Interrupted</option>
+                    <option value="cancelled">Cancelled</option>
                     <option value="failed">Failed</option>
                   </select>
                   <select id="sortFilter" class="history-filter" aria-label="Sort scan history" onchange="updateHistoryFilters()">
@@ -2179,10 +2257,25 @@
                   </div>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button onclick="loadScanReportData(false)" class="exp-btn" title="Refresh report data"><i class="fas fa-rotate"></i> Refresh</button>
                   <button onclick="exportCurrentReport('csv')" class="exp-btn"><i class="fas fa-file-csv" style="color:var(--success);"></i> Export CSV</button>
                   <button onclick="exportCurrentReport('json')" class="exp-btn"><i class="fas fa-code" style="color:var(--accent);"></i> Export JSON</button>
                   <button onclick="window.print()" class="exp-btn"><i class="fas fa-print"></i> Print</button>
                   <button onclick="closeReportView();showView('dashboard');" class="resume-btn"><i class="fas fa-plus"></i> New Scan</button>
+                </div>
+              </div>
+
+              <!-- Live Scan Progress Banner (Shown while scan is running) -->
+              <div id="repLiveProgressBanner" class="live-report-banner" style="display:none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                  <div style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; color:var(--accent);">
+                    <span class="pulse-dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;"></span>
+                    <span>LIVE REPORT — Updating progressively every 3s</span>
+                  </div>
+                  <div id="repLiveProgressText" style="font-family:'DM Mono',monospace; font-size:11px; color:var(--text-primary); font-weight:600;">0 / 0 pages (0%)</div>
+                </div>
+                <div class="prg-bar prg-track" style="width:100%;">
+                  <div id="repLiveProgressBar" class="prg-fill shimmer-bar" style="height:100%; border-radius:999px; width:0%; transition:width 0.5s ease;"></div>
                 </div>
               </div>
 
@@ -2350,11 +2443,15 @@
         "checking",
         "scanning",
         "discovering",
+        "pause_requested",
+        "cancel_requested",
       ]);
       let allProjects = [];
       let isPolling = false;
       let pollInterval = null;
       const visibleLogs = new Set();
+      const expandedRuns = new Set();
+      const runsCache = {};
       let searchQuery = "";
       let historyPage = 1;
       let historyPageSize = 6;
@@ -2370,6 +2467,7 @@
       const reportPageLimit = reportPageSize;
       let activeStatFilter = null;
       let currentReportFindingCategory = null;
+      let reportPollInterval = null;
 
       const FINDING_GUIDANCE = {
         lorem_ipsum: {
@@ -2559,7 +2657,14 @@
       })();
 
       // View Switching
+      function stopReportPolling() {
+        if (reportPollInterval) {
+          clearInterval(reportPollInterval);
+          reportPollInterval = null;
+        }
+      }
       function showView(view) {
+        stopReportPolling();
         currentView = view;
         const reportView = document.getElementById("reportView");
         if (reportView) reportView.style.display = "none";
@@ -2631,13 +2736,121 @@
         if (themeIcon) {
           themeIcon.className = "fas " + (document.documentElement.classList.contains("dark") ? "fa-moon" : "fa-sun");
         }
+
+        // Automatic URL protocol prefixing helper
+        function autoPrefixProtocol(val) {
+          if (!val) return '';
+          let trimmed = String(val).trim();
+          if (!trimmed) return '';
+
+          // Already has http:// or https:// (case-insensitive)
+          if (/^https?:\/\//i.test(trimmed)) {
+            return trimmed;
+          }
+
+          // Protocol-relative //domain.com -> https://domain.com
+          if (trimmed.startsWith('//')) {
+            return 'https:' + trimmed;
+          }
+
+          // Localhost or loopback IP -> http://
+          if (/^(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(trimmed)) {
+            return 'http://' + trimmed;
+          }
+
+          // Malformed slash e.g. https:/domain or http:/domain
+          if (/^https?:\/[^\/]/i.test(trimmed)) {
+            return trimmed.replace(/^(https?):\/+/i, '$1://');
+          }
+
+          // Default domain/path input to https://
+          return 'https://' + trimmed;
+        }
+
+        const websiteUrlInput = document.getElementById("websiteUrl");
+        if (websiteUrlInput) {
+          let isDeleting = false;
+          let typingTimer = null;
+
+          websiteUrlInput.addEventListener("keydown", (e) => {
+            isDeleting = (e.key === "Backspace" || e.key === "Delete");
+            if (e.key === "Enter") {
+              const val = websiteUrlInput.value.trim();
+              if (val) {
+                websiteUrlInput.value = autoPrefixProtocol(val);
+              }
+            }
+          });
+
+          // While user is typing: if they finish entering a domain like "stellacare.com"
+          websiteUrlInput.addEventListener("input", () => {
+            clearTimeout(typingTimer);
+            if (isDeleting) return;
+
+            const val = websiteUrlInput.value.trim();
+            // Match domain-like patterns without protocol: e.g. stellacare.com, sub.domain.co, etc.
+            if (val && !/^https?:\/\//i.test(val) && !val.startsWith('//')) {
+              if (/^[a-zA-Z0-9][-a-zA-Z0-9.]*\.[a-zA-Z]{2,}(:\d+)?(\/.*)?$/.test(val)) {
+                typingTimer = setTimeout(() => {
+                  const currentVal = websiteUrlInput.value.trim();
+                  if (currentVal && !/^https?:\/\//i.test(currentVal) && !currentVal.startsWith('//')) {
+                    const start = websiteUrlInput.selectionStart;
+                    const end = websiteUrlInput.selectionEnd;
+                    const addedLen = 8; // length of 'https://'
+                    websiteUrlInput.value = autoPrefixProtocol(currentVal);
+                    if (start !== null && start === currentVal.length) {
+                      websiteUrlInput.setSelectionRange(websiteUrlInput.value.length, websiteUrlInput.value.length);
+                    } else if (start !== null) {
+                      websiteUrlInput.setSelectionRange(start + addedLen, end + addedLen);
+                    }
+                  }
+                }, 400);
+              }
+            }
+          });
+
+          // On blur (clicking away, tabbing to next field, or clicking Start Scan)
+          websiteUrlInput.addEventListener("blur", () => {
+            clearTimeout(typingTimer);
+            const val = websiteUrlInput.value.trim();
+            if (val) {
+              websiteUrlInput.value = autoPrefixProtocol(val);
+            }
+          });
+
+          // On paste (instantly auto-prefix if missing)
+          websiteUrlInput.addEventListener("paste", () => {
+            setTimeout(() => {
+              const val = websiteUrlInput.value.trim();
+              if (val) {
+                websiteUrlInput.value = autoPrefixProtocol(val);
+              }
+            }, 0);
+          });
+        }
+
+        const submitBtn = document.getElementById("submitBtn");
+        if (submitBtn) {
+          submitBtn.addEventListener("pointerdown", () => {
+            if (websiteUrlInput && websiteUrlInput.value.trim()) {
+              websiteUrlInput.value = autoPrefixProtocol(websiteUrlInput.value);
+            }
+          });
+        }
+
         const checkForm = document.getElementById("checkForm");
         if (checkForm) {
           checkForm.addEventListener("submit", async (e) => {
             e.preventDefault();
             const btn = document.getElementById("submitBtn"),
               orig = btn.innerHTML;
+            if (websiteUrlInput && websiteUrlInput.value.trim()) {
+              websiteUrlInput.value = autoPrefixProtocol(websiteUrlInput.value);
+            }
             const fd = new FormData(e.target);
+            if (websiteUrlInput && websiteUrlInput.value) {
+              fd.set("website_url", websiteUrlInput.value);
+            }
             fd.append("action", "start");
             fd.append("use_sitemap", "auto");
             const delayMsEl = document.getElementById("requestDelayInput");
@@ -2656,7 +2869,21 @@
               if (d.success) {
                 toast("Scan Initiated", d.data.message || "Scan started successfully.", "success");
                 e.target.reset();
-                loadProjects();
+                // Reset filters & pagination so the newly started scan is immediately visible at top
+                const s = document.getElementById("searchInput");
+                const st = document.getElementById("statusFilter");
+                const so = document.getElementById("sortFilter");
+                if (s) s.value = "";
+                if (st) st.value = "all";
+                if (so) so.value = "newest";
+                searchQuery = "";
+                historyPage = 1;
+                recentPage = 1;
+                if (d.data.project_id) {
+                  delete runsCache[String(d.data.project_id)];
+                  expandedRuns.delete(String(d.data.project_id));
+                }
+                await loadProjects();
                 showView('history');
               } else {
                 toast("Request Denied", d.error || "Unable to start scan.", "error");
@@ -2791,7 +3018,7 @@
       function renderRecent(projects) {
         const el = document.getElementById("recentProjects");
         if (!el) return;
-        const ordered = [...projects].sort((a,b) => (b.created_at || "").localeCompare(a.created_at || ""));
+        const ordered = [...projects].sort((a,b) => (b.latest_scan_at || b.updated_at || b.created_at || "").localeCompare(a.latest_scan_at || a.updated_at || a.created_at || ""));
         const pageSize = 4;
         const pageCount = Math.max(1, Math.ceil(ordered.length / pageSize));
         recentPage = Math.min(Math.max(1, recentPage), pageCount);
@@ -2816,19 +3043,23 @@
           try { host = new URL(host).hostname; } catch(e){}
           const pr = p.progress || {};
           const scanIdArg = p.latest_scan_id ? p.latest_scan_id : null;
-          const isDone = p.status === 'completed';
-          const reportBtn = (isDone && scanIdArg)
-            ? `<button onclick="event.stopPropagation();viewReport(${scanIdArg})" class="exp-btn" style="padding:4px 9px;font-size:10px;background:var(--accent);color:#fff;border-color:var(--accent);"><i class="fas fa-chart-pie"></i> Report</button>`
+          const isActive = ACTIVE.has(p.status);
+          const scanLabel = p.latest_scan_number ? `Scan #${p.latest_scan_number}` : '';
+          const reportBtn = scanIdArg
+            ? `<button onclick="event.stopPropagation();viewReport(${scanIdArg})" class="exp-btn" style="padding:4px 9px;font-size:10px;background:var(--accent);color:#fff;border-color:var(--accent);"><i class="fas ${isActive ? 'fa-satellite-dish' : 'fa-chart-pie'}"></i> ${isActive ? 'Live Report' : 'Report'}</button>`
             : '';
           return `
             <div class="recent-row" onclick="showView('history')" title="View in history" style="cursor:pointer;">
               <div style="min-width:0;">
-                <div class="recent-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.project_name || host)}</div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <div class="recent-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.project_name || host)}</div>
+                  ${scanLabel ? `<span class="scan-run-pill ${isActive ? 'is-live' : ''}">${esc(scanLabel)}</span>` : ''}
+                </div>
                 <div class="recent-url">${esc(host)}</div>
               </div>
               <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-                <span class="recent-date" style="font-size:11px;color:var(--text-tertiary);">${esc(p.created_at || "")}</span>
-                <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-secondary);">${pr.total_urls || 0} URLs</span>
+                <span class="recent-date" style="font-size:11px;color:var(--text-tertiary);">${esc(p.latest_scan_at || p.created_at || "")}</span>
+                <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-secondary);">${pr.processed || 0}/${pr.total_urls || 0} URLs</span>
                 ${pr.lorem_found ? `<span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--error);font-weight:700;">${pr.lorem_found} Lorem</span>` : ''}
                 ${buildBadge(p.status)}
                 ${reportBtn}
@@ -2984,10 +3215,16 @@
           return matchesSearch && matchesStatus;
         });
         data.sort((a,b) => {
-          if (sortFilter === "oldest") return (a.created_at || "").localeCompare(b.created_at || "");
+          const aTime = a.latest_scan_at || a.updated_at || a.created_at || "";
+          const bTime = b.latest_scan_at || b.updated_at || b.created_at || "";
+          if (sortFilter === "oldest") return aTime.localeCompare(bTime);
           if (sortFilter === "findings") return +((b.progress?.lorem_found) || 0) - +((a.progress?.lorem_found) || 0);
           if (sortFilter === "urls") return +((b.progress?.total_urls) || 0) - +((a.progress?.total_urls) || 0);
-          return (b.created_at || "").localeCompare(a.created_at || "");
+          // Default newest: active scans always float to top, then most recent scan timestamp
+          const aAct = ACTIVE.has(a.status) ? 1 : 0;
+          const bAct = ACTIVE.has(b.status) ? 1 : 0;
+          if (aAct !== bAct) return bAct - aAct;
+          return bTime.localeCompare(aTime);
         });
         const count = document.getElementById("historyCount");
         if (count) count.textContent = `${data.length} ${data.length === 1 ? "scan" : "scans"}`;
@@ -3015,40 +3252,60 @@
         )
           list.innerHTML = "";
 
+        // Remove any group labels before re-inserting cards in order
+        list.querySelectorAll(".history-group-label").forEach((lbl) => lbl.remove());
+
         visibleData.forEach((p, i) => {
           const old = allProjects.find((x) => x.id === p.id);
           let el = document.getElementById("card-" + p.id);
           if (!el) {
             const w = document.createElement("div");
             w.innerHTML = buildCard(p);
-            list.insertBefore(w.firstElementChild, list.children[i] || null);
+            list.appendChild(w.firstElementChild);
             if (visibleLogs.has(p.id)) loadLogs(p.id);
+            if (expandedRuns.has(p.id)) loadPrevRuns(p.id);
             return;
           }
-          const hasStaleProgressBar = (p.status === "completed" || p.status === "failed") && el.querySelector("[data-bar]");
-          if (!ACTIVE.has(p.status) && old && old.status === p.status && !hasStaleProgressBar) {
-            list.insertBefore(el, list.children[i] || null);
+          const isTerminal = ["completed", "failed", "cancelled"].includes(p.status);
+          const hasStaleProgressBar = isTerminal && el.querySelector("[data-bar]");
+          const scanChanged = old && old.latest_scan_id !== p.latest_scan_id;
+          if (!ACTIVE.has(p.status) && old && old.status === p.status && !scanChanged && !hasStaleProgressBar) {
+            list.appendChild(el);
             return;
           }
-          if (hasStaleProgressBar) {
+          if (hasStaleProgressBar || scanChanged || (old && old.status !== p.status)) {
             const w = document.createElement("div");
             w.innerHTML = buildCard(p);
             el.replaceWith(w.firstElementChild);
-            list.insertBefore(document.getElementById("card-" + p.id), list.children[i] || null);
+            const newEl = document.getElementById("card-" + p.id);
+            if (newEl) list.appendChild(newEl);
             if (visibleLogs.has(p.id)) loadLogs(p.id);
-            return;
-          }
-          if (old && old.status !== p.status) {
-            const w = document.createElement("div");
-            w.innerHTML = buildCard(p);
-            el.replaceWith(w.firstElementChild);
-            list.insertBefore(document.getElementById("card-" + p.id), list.children[i] || null);
-            if (visibleLogs.has(p.id)) loadLogs(p.id);
+            if (expandedRuns.has(p.id)) loadPrevRuns(p.id);
             return;
           }
           patchCard(el, p);
-          list.insertBefore(el, list.children[i] || null);
+          list.appendChild(el);
         });
+
+        // Insert clear visual dividers between Active/Live Scans and Previous/Completed History
+        const firstActiveIdx = visibleData.findIndex((p) => ACTIVE.has(p.status));
+        const firstHistIdx = visibleData.findIndex((p) => !ACTIVE.has(p.status));
+        if (firstActiveIdx !== -1 && firstHistIdx !== -1) {
+          const firstActiveEl = document.getElementById("card-" + visibleData[firstActiveIdx].id);
+          const firstHistEl = document.getElementById("card-" + visibleData[firstHistIdx].id);
+          if (firstActiveEl) {
+            const activeLbl = document.createElement("div");
+            activeLbl.className = "history-group-label";
+            activeLbl.innerHTML = '<span class="pulse-dot" style="width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block;"></span> Active & Live Scans';
+            list.insertBefore(activeLbl, firstActiveEl);
+          }
+          if (firstHistEl) {
+            const histLbl = document.createElement("div");
+            histLbl.className = "history-group-label";
+            histLbl.innerHTML = '<i class="fas fa-clock-rotate-left" style="color:var(--text-tertiary);"></i> Previous & Completed Test History';
+            list.insertBefore(histLbl, firstHistEl);
+          }
+        }
         for (const id of visibleLogs) {
           const p = data.find((x) => x.id === id);
           if (p && ACTIVE.has(p.status)) loadLogs(id);
@@ -3094,8 +3351,10 @@
         const pr = p.progress || {};
         const pct = pr.percentage || 0;
         const ia = ACTIVE.has(p.status);
+        const isResumable = p.status === "paused" || p.status === "interrupted";
         const ic = sIcon(p.status);
         const lo = visibleLogs.has(p.id);
+        const ro = expandedRuns.has(p.id);
         let host = "";
         try {
           host = new URL(p.website_url).hostname;
@@ -3103,8 +3362,63 @@
           host = p.website_url || "";
         }
         const scanIdArg = p.latest_scan_id ? p.latest_scan_id : 'null';
+        const scanNum = p.latest_scan_number || 1;
+        const totalRuns = p.scan_count || (p.latest_scan_id ? 1 : 0);
+        const prevRunsCount = Math.max(0, totalRuns - 1);
         const loremTitle = `${(pr.lorem_found || 0).toLocaleString()} paragraph findings, ${(pr.lorem_occurrences || pr.lorem_found || 0).toLocaleString()} phrase occurrences across ${(pr.lorem_pages || 0).toLocaleString()} affected pages`;
-        return `<div id="card-${p.id}" class="proj-card anim-enter"><div class="proj-hd-div" style="padding:18px 22px;border-bottom:1px solid var(--border-1);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;"><div style="display:flex;align-items:center;gap:14px;"><div style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;${ic.bg}"><i class="fas ${ic.cls}" style="font-size:17px;color:${ic.col};"></i></div><div><h3 class="proj-name">${esc(p.project_name)}</h3><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span class="proj-id">${p.id.split("_")[1] || p.id.slice(-8)}</span><a href="${esc(p.website_url)}" target="_blank" class="proj-link">${host} <i class="fas fa-external-link-alt" style="font-size:8px;"></i></a></div></div></div><div>${buildBadge(p.status)}</div></div><div style="padding:18px 22px;">${ia || (pct > 0 && p.status !== "completed") ? `<div style="margin-bottom:20px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span class="prg-lbl" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;">Processing</span><span class="prg-pct" style="font-size:11px;font-weight:700;font-family:'DM Mono',monospace;" data-pct>${pct}%</span></div><div class="prg-bar prg-track" style="width:100%;"><div class="prg-fill shimmer-bar" data-bar style="height:100%;border-radius:999px;width:${pct}%;transition:width 0.7s ease;"></div></div></div>` : ""}<div class="proj-card-metrics" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:18px;"><div class="sc-neutral" style="padding:10px 8px;border-radius:10px;"><p class="sc-lbl-n" style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;">URLs</p><p class="sc-val-n" style="font-size:18px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-0.025em;" data-total>${pr.total_urls || 0}</p></div><div class="sc-neutral" style="padding:10px 8px;border-radius:10px;"><p class="sc-lbl-n" style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;">Done</p><p class="sc-val-n" style="font-size:18px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-0.025em;" data-done>${pr.processed || 0}</p></div><div class="sc-clean" style="padding:10px 8px;border-radius:10px;"><p class="sc-lbl-c" style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;">Clean</p><p class="sc-val-c" style="font-size:18px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-0.025em;" data-clean>${pr.clean || 0}</p></div><div class="sc-amber" style="padding:10px 8px;border-radius:10px;"><p class="sc-lbl-a" style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;">Issues</p><p class="sc-val-a" style="font-size:18px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-0.025em;" data-affected>${pr.affected_pages || 0}</p></div><div class="sc-issue" style="padding:10px 8px;border-radius:10px;" title="${loremTitle}"><p class="sc-lbl-i" style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;">Lorem</p><p class="sc-val-i" style="font-size:18px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-0.025em;" data-lorem>${pr.lorem_found || 0}</p></div><div class="sc-neutral" style="padding:10px 8px;border-radius:10px;"><p class="sc-lbl-n" style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;">Errors</p><p class="sc-val-n" style="font-size:18px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-0.025em;color:var(--error);" data-errors>${pr.errors || 0}</p></div></div><div class="act-div" style="border-top:1px solid var(--border-1);padding-top:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;"><div style="display:flex;flex-wrap:wrap;gap:7px;">${p.status === "completed" ? `<button onclick="viewReport(${scanIdArg})" class="exp-btn" style="background:var(--accent); color:#FFF; border-color:var(--accent);"><i class="fas fa-chart-pie" style="color:#FFF;"></i> View Report</button><button onclick="exportResults(${scanIdArg},'csv')" class="exp-btn"><i class="fas fa-file-csv" style="color:var(--success);"></i> CSV</button><button onclick="exportResults(${scanIdArg},'json')" class="exp-btn"><i class="fas fa-code" style="color:var(--accent);"></i> JSON</button>` : ""}${p.status === "paused" || p.status === "interrupted" ? `<button onclick="manageProject('${p.id}','resume')" class="resume-btn"><i class="fas fa-play" style="font-size:9px;"></i> Resume</button>` : ia ? `<button onclick="manageProject('${p.id}','pause')" class="pause-btn"><i class="fas fa-pause" style="font-size:9px;"></i> Pause</button><button onclick="manageProject('${p.id}','cancel')" class="exp-btn" style="color:var(--error);border-color:var(--error-border);"><i class="fas fa-stop" style="font-size:9px;"></i> Cancel</button>` : ""}</div><div style="display:flex;align-items:center;gap:8px;"><button id="logbtn-${p.id}" onclick="toggleLogs('${p.id}')" class="log-btn ${lo ? "open" : ""}"><i class="fas fa-terminal" style="font-size:10px;"></i> Console</button><button onclick="deleteProject('${p.id}')" class="del-btn"><i class="fas fa-trash-alt" style="font-size:11px;"></i></button></div></div><div id="logpanel-${p.id}" style="${lo ? "" : "display:none;"}margin-top:14px;" class="anim-enter"><div class="terminal"><div class="terminal-header"><div style="display:flex;gap:5px;"><div style="width:10px;height:10px;border-radius:50%;background:#f43f5e;"></div><div style="width:10px;height:10px;border-radius:50%;background:#f59e0b;"></div><div style="width:10px;height:10px;border-radius:50%;background:#22c55e;"></div></div><span class="terminal-title">agent_runtime.log</span></div><div id="logs-${p.id}" class="log-txt"><span class="log-placeholder">Initializing socket connection…</span></div></div></div></div></div>`;
+        const canShowReport = Boolean(p.latest_scan_id);
+        const canExport = p.status === "completed" || ((pr.processed || 0) > 0 && p.latest_scan_id);
+
+        return `<div id="card-${p.id}" class="proj-card anim-enter"><div class="proj-hd-div" style="padding:18px 22px;border-bottom:1px solid var(--border-1);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;"><div style="display:flex;align-items:center;gap:14px;"><div style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;${ic.bg}"><i class="fas ${ic.cls}" style="font-size:17px;color:${ic.col};"></i></div><div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><h3 class="proj-name">${esc(p.project_name)}</h3><span class="scan-run-pill ${ia ? 'is-live' : ''}">${ia ? 'LIVE · ' : (prevRunsCount > 0 ? 'LATEST · ' : '')}Scan #${scanNum}</span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;"><span class="proj-id">${p.id.split("_")[1] || p.id.slice(-8)}</span><a href="${esc(p.website_url)}" target="_blank" class="proj-link">${host} <i class="fas fa-external-link-alt" style="font-size:8px;"></i></a>${p.latest_scan_at ? `<span style="font-size:10px;color:var(--text-tertiary);font-family:'DM Mono',monospace;">${esc(p.latest_scan_at)}</span>` : ''}</div></div></div><div>${buildBadge(p.status)}</div></div><div style="padding:18px 22px;">${ia || isResumable ? `<div style="margin-bottom:20px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span class="prg-lbl" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;">${isResumable ? 'Paused Progress' : 'Processing'}</span><span class="prg-pct" style="font-size:11px;font-weight:700;font-family:'DM Mono',monospace;" data-pct>${pct}%</span></div><div class="prg-bar prg-track" style="width:100%;"><div class="prg-fill ${ia ? 'shimmer-bar' : ''}" data-bar style="height:100%;border-radius:999px;width:${pct}%;transition:width 0.7s ease;"></div></div></div>` : ""}<div class="proj-card-metrics" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:18px;"><div class="sc-neutral" style="padding:10px 8px;border-radius:10px;"><p class="sc-lbl-n" style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;">URLs</p><p class="sc-val-n" style="font-size:18px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-0.025em;" data-total>${pr.total_urls || 0}</p></div><div class="sc-neutral" style="padding:10px 8px;border-radius:10px;"><p class="sc-lbl-n" style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;">Done</p><p class="sc-val-n" style="font-size:18px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-0.025em;" data-done>${pr.processed || 0}</p></div><div class="sc-clean" style="padding:10px 8px;border-radius:10px;"><p class="sc-lbl-c" style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;">Clean</p><p class="sc-val-c" style="font-size:18px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-0.025em;" data-clean>${pr.clean || 0}</p></div><div class="sc-amber" style="padding:10px 8px;border-radius:10px;"><p class="sc-lbl-a" style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;">Issues</p><p class="sc-val-a" style="font-size:18px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-0.025em;" data-affected>${pr.affected_pages || 0}</p></div><div class="sc-issue" style="padding:10px 8px;border-radius:10px;" title="${loremTitle}"><p class="sc-lbl-i" style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;">Lorem</p><p class="sc-val-i" style="font-size:18px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-0.025em;" data-lorem>${pr.lorem_found || 0}</p></div><div class="sc-neutral" style="padding:10px 8px;border-radius:10px;"><p class="sc-lbl-n" style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px;">Errors</p><p class="sc-val-n" style="font-size:18px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-0.025em;color:var(--error);" data-errors>${pr.errors || 0}</p></div></div><div class="act-div" style="border-top:1px solid var(--border-1);padding-top:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;"><div style="display:flex;flex-wrap:wrap;gap:7px;">${canShowReport ? `<button onclick="viewReport(${scanIdArg})" class="exp-btn" style="background:var(--accent); color:#FFF; border-color:var(--accent);"><i class="fas ${ia ? 'fa-satellite-dish' : 'fa-chart-pie'}" style="color:#FFF;"></i> ${ia ? 'Live Report' : 'View Report'}</button>` : ""}${canExport ? `<button onclick="exportResults(${scanIdArg},'csv')" class="exp-btn"><i class="fas fa-file-csv" style="color:var(--success);"></i> CSV</button><button onclick="exportResults(${scanIdArg},'json')" class="exp-btn"><i class="fas fa-code" style="color:var(--accent);"></i> JSON</button>` : ""}${isResumable ? `<button onclick="manageProject('${p.id}','resume',this)" class="resume-btn"><i class="fas fa-play" style="font-size:9px;"></i> Resume</button><button onclick="manageProject('${p.id}','cancel',this)" class="exp-btn" style="color:var(--error);border-color:var(--error-border);"><i class="fas fa-stop" style="font-size:9px;"></i> Cancel</button>` : ia ? `<button onclick="manageProject('${p.id}','pause',this)" class="pause-btn"><i class="fas fa-pause" style="font-size:9px;"></i> Pause</button><button onclick="manageProject('${p.id}','cancel',this)" class="exp-btn" style="color:var(--error);border-color:var(--error-border);"><i class="fas fa-stop" style="font-size:9px;"></i> Cancel</button>` : ""}</div><div style="display:flex;align-items:center;gap:8px;">${prevRunsCount > 0 ? `<button id="runsbtn-${p.id}" onclick="togglePrevRuns('${p.id}')" class="log-btn ${ro ? "open" : ""}"><i class="fas fa-clock-rotate-left" style="font-size:10px;"></i> Previous Runs (${prevRunsCount})</button>` : ""}<button id="logbtn-${p.id}" onclick="toggleLogs('${p.id}')" class="log-btn ${lo ? "open" : ""}"><i class="fas fa-terminal" style="font-size:10px;"></i> Console</button><button onclick="deleteProject('${p.id}')" class="del-btn"><i class="fas fa-trash-alt" style="font-size:11px;"></i></button></div></div><div id="runspanel-${p.id}" style="${ro ? "" : "display:none;"}" class="prev-runs-panel anim-enter"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-secondary);margin-bottom:4px;">Previous Scan History for ${esc(host)}</div><div id="runs-${p.id}" style="font-size:11px;color:var(--text-tertiary);">Loading previous runs…</div></div><div id="logpanel-${p.id}" style="${lo ? "" : "display:none;"}margin-top:14px;" class="anim-enter"><div class="terminal"><div class="terminal-header"><div style="display:flex;gap:5px;"><div style="width:10px;height:10px;border-radius:50%;background:#f43f5e;"></div><div style="width:10px;height:10px;border-radius:50%;background:#f59e0b;"></div><div style="width:10px;height:10px;border-radius:50%;background:#22c55e;"></div></div><span class="terminal-title">agent_runtime.log</span></div><div id="logs-${p.id}" class="log-txt"><span class="log-placeholder">Initializing socket connection…</span></div></div></div></div></div>`;
+      }
+
+      function togglePrevRuns(id) {
+        const panel = document.getElementById("runspanel-" + id);
+        const btn = document.getElementById("runsbtn-" + id);
+        if (!panel) return;
+        const hidden = panel.style.display === "none";
+        panel.style.display = hidden ? "" : "none";
+        if (btn) btn.classList.toggle("open", hidden);
+        if (hidden) {
+          expandedRuns.add(id);
+          loadPrevRuns(id);
+        } else {
+          expandedRuns.delete(id);
+        }
+      }
+
+      async function loadPrevRuns(id) {
+        const box = document.getElementById("runs-" + id);
+        if (!box) return;
+        try {
+          const d = await (await fetch(API_URL + "?action=scans_list&project_id=" + encodeURIComponent(id))).json();
+          if (!d.success || !Array.isArray(d.data?.scans)) {
+            box.innerHTML = '<span style="color:var(--text-tertiary);">Unable to load previous runs.</span>';
+            return;
+          }
+          runsCache[id] = d.data.scans;
+          const prev = d.data.scans.slice(1); // Skip index 0 which is the current/latest scan shown on the card
+          if (!prev.length) {
+            box.innerHTML = '<span style="color:var(--text-tertiary);">No earlier scan runs recorded.</span>';
+            return;
+          }
+          box.innerHTML = prev.map((s) => `
+            <div class="prev-run-row">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="scan-run-pill">Scan #${s.scan_number || s.id}</span>
+                ${buildBadge(s.status)}
+                <span style="color:var(--text-tertiary);font-family:'DM Mono',monospace;">${esc(s.created_at || '')}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span style="font-family:'DM Mono',monospace;color:var(--text-secondary);">${s.processed_count || 0}/${s.discovered_count || 0} pages</span>
+                <span style="font-family:'DM Mono',monospace;color:var(--error);font-weight:700;">${s.lorem_finding_count || 0} Lorem</span>
+                <button onclick="viewReport(${s.id})" class="exp-btn" style="padding:3px 9px;font-size:10px;"><i class="fas fa-chart-pie"></i> View Report</button>
+              </div>
+            </div>
+          `).join("");
+        } catch (e) {
+          box.innerHTML = `<span style="color:var(--error);">Failed to load previous runs: ${esc(e.message)}</span>`;
+        }
       }
 
       function sIcon(s) {
@@ -3120,7 +3434,13 @@
             bg: "background:var(--error-muted);border:1px solid var(--error-border);",
             col: "var(--error)",
           };
-        if (s === "paused")
+        if (s === "cancelled")
+          return {
+            cls: "fa-ban",
+            bg: "background:var(--surface-2);border:1px solid var(--border-2);",
+            col: "var(--text-tertiary)",
+          };
+        if (s === "paused" || s === "interrupted")
           return {
             cls: "fa-circle-pause",
             bg: "background:var(--warning-muted);border:1px solid var(--warning-border);",
@@ -3145,6 +3465,10 @@
           completed: "Completed",
           failed: "Failed",
           paused: "Paused",
+          pause_requested: "Pausing...",
+          cancelled: "Cancelled",
+          cancel_requested: "Cancelling...",
+          interrupted: "Interrupted",
         };
         const label = m[s] || "Initializing";
         const dot = ACTIVE.has(s)
@@ -3165,7 +3489,11 @@
         isPolling = false;
       }
 
-      async function manageProject(id, act) {
+      async function manageProject(id, act, btnEl) {
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.style.opacity = "0.6";
+        }
         const fd = new FormData();
         fd.append("action", act);
         fd.append("project_id", id);
@@ -3179,10 +3507,20 @@
               d.data.message,
               "success",
             );
-            loadProjects();
-          } else { toast("Error", d.error, "error"); }
+            await loadProjects();
+          } else {
+            toast("Error", d.error, "error");
+            if (btnEl) {
+              btnEl.disabled = false;
+              btnEl.style.opacity = "";
+            }
+          }
         } catch (e) {
           toast("Error", e.message, "error");
+          if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.style.opacity = "";
+          }
         }
       }
 
@@ -3295,10 +3633,11 @@
       async function viewReport(scanId) {
         const numId = Number(scanId);
         if (!scanId || isNaN(numId) || numId <= 0 || !Number.isInteger(numId)) {
-          toast('Scan Resolution Error', 'A valid completed scan ID is required to view the report.', 'error');
+          toast('Scan Resolution Error', 'A valid scan ID is required to view the report.', 'error');
           return;
         }
 
+        stopReportPolling();
         currentReportScanId = numId;
         reportPageNumber = 1;
         activeStatFilter = null;
@@ -3326,10 +3665,11 @@
         }
 
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        await loadScanReportData();
+        await loadScanReportData(false);
       }
 
       function closeReportView() {
+        stopReportPolling();
         currentReportScanId = null;
         currentReportData = null;
         activeStatFilter = null;
@@ -3353,21 +3693,39 @@
         if (chev) chev.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
       }
 
-      async function loadScanReportData() {
+      async function loadScanReportData(silent = false) {
         if (!currentReportScanId) return;
+        const requestedScanId = currentReportScanId;
         try {
           // Fetch authoritative scan summary
-          const res = await (await fetch(API_URL + '?action=scan_summary&scan_id=' + currentReportScanId)).json();
+          const res = await (await fetch(API_URL + '?action=scan_summary&scan_id=' + requestedScanId)).json();
           if (!res.success) {
-            toast('Report Error', res.error || 'Failed to load report for scan #' + currentReportScanId, 'error');
+            if (!silent) toast('Report Error', res.error || 'Failed to load report for scan #' + requestedScanId, 'error');
             return;
           }
+          if (currentReportScanId !== requestedScanId) return; // User navigated away
+
           currentReportData = res.data;
           renderReportHeader(res.data);
           renderReportStatsCards(res.data);
-          await loadReportTableData();
+          await loadReportTableData(silent);
+
+          const scanStatus = (res.data.scan && res.data.scan.status) || 'completed';
+          if (ACTIVE.has(scanStatus)) {
+            if (!reportPollInterval) {
+              reportPollInterval = setInterval(() => {
+                if (currentReportScanId === requestedScanId) {
+                  loadScanReportData(true);
+                } else {
+                  stopReportPolling();
+                }
+              }, 3000);
+            }
+          } else {
+            stopReportPolling();
+          }
         } catch(e) {
-          toast('Network Error', e.message, 'error');
+          if (!silent) toast('Network Error', e.message, 'error');
         }
       }
 
@@ -3399,12 +3757,33 @@
 
         const durEl = document.getElementById('repDuration');
         if (durEl) {
-          const sec = s.elapsed_time || 0;
+          let sec = s.elapsed_time || 0;
+          if (!sec && (s.started_at || s.created_at) && ACTIVE.has(s.status)) {
+            const startMs = new Date(s.started_at || s.created_at).getTime();
+            if (!isNaN(startMs)) sec = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+          }
           durEl.textContent = sec >= 60 ? Math.floor(sec/60) + 'm ' + (sec%60) + 's' : sec + 's';
         }
 
         const statusBadge = document.getElementById('repScanStatusBadge');
         if (statusBadge) statusBadge.innerHTML = buildBadge(s.status || 'completed');
+
+        // Live progress banner for active scans
+        const liveBanner = document.getElementById('repLiveProgressBanner');
+        const liveText = document.getElementById('repLiveProgressText');
+        const liveBar = document.getElementById('repLiveProgressBar');
+        if (liveBanner) {
+          if (ACTIVE.has(s.status)) {
+            const disc = Number(s.discovered_count || 0);
+            const proc = Number(s.processed_count || 0);
+            const pct = disc > 0 ? Math.min(100, Math.round((proc / disc) * 100)) : 0;
+            liveBanner.style.display = 'flex';
+            if (liveText) liveText.textContent = `${proc.toLocaleString()} / ${disc.toLocaleString()} pages (${pct}%)`;
+            if (liveBar) liveBar.style.width = pct + '%';
+          } else {
+            liveBanner.style.display = 'none';
+          }
+        }
 
         // Render configuration snapshot
         const snapBody = document.getElementById('repConfigSnapshotBody');
@@ -3631,13 +4010,15 @@
         loadReportTableData();
       }
 
-      async function loadReportTableData() {
+      async function loadReportTableData(silent = false) {
         const container = document.getElementById('repTableContainer');
         if (!container || !currentReportScanId) return;
 
         renderActiveFilterBanner();
 
-        container.innerHTML = '<div style="padding:48px; text-align:center; color:var(--text-tertiary);"><i class="fas fa-spinner fa-spin" style="font-size:24px; color:var(--accent); margin-bottom:12px;"></i><p>Loading audit records...</p></div>';
+        if (!silent) {
+          container.innerHTML = '<div style="padding:48px; text-align:center; color:var(--text-tertiary);"><i class="fas fa-spinner fa-spin" style="font-size:24px; color:var(--accent); margin-bottom:12px;"></i><p>Loading audit records...</p></div>';
+        }
 
         const searchVal = document.getElementById('repSearchInput')?.value?.trim() || '';
         const statusVal = document.getElementById('repStatusFilter')?.value?.trim() || '';

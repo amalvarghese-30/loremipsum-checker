@@ -731,6 +731,32 @@ class ScanRepository
         return $stmt->execute([$errorMessage, $scanId]);
     }
 
+    public function markCancelled(int $scanId): bool
+    {
+        if (QueryHelper::isSqlite($this->db)) {
+            $stmt = $this->db->prepare('
+                UPDATE scans
+                SET status = "cancelled",
+                    completed_at = COALESCE(completed_at, datetime("now")),
+                    elapsed_time = COALESCE(elapsed_time, CAST((strftime("%s", "now") - strftime("%s", COALESCE(started_at, created_at))) AS INTEGER)),
+                    worker_pid = NULL,
+                    updated_at = datetime("now")
+                WHERE id = ?
+            ');
+        } else {
+            $stmt = $this->db->prepare('
+                UPDATE scans
+                SET status = "cancelled",
+                    completed_at = COALESCE(completed_at, NOW()),
+                    elapsed_time = COALESCE(elapsed_time, TIMESTAMPDIFF(SECOND, COALESCE(started_at, created_at), NOW())),
+                    worker_pid = NULL,
+                    updated_at = NOW()
+                WHERE id = ?
+            ');
+        }
+        return $stmt->execute([$scanId]);
+    }
+
     public function getStaleScans(int $thresholdSeconds = 120): array
     {
         if (QueryHelper::isSqlite($this->db)) {

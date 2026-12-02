@@ -61,13 +61,16 @@ class ProjectController
 
             // Maintain exact structure expected by index.html loadProjects()
             $projects[] = [
-                'id'           => (string)$r['id'],
-                'project_name' => $r['project_name'],
-                'website_url'  => $r['website_url'],
-                'status'       => $r['latest_scan_status'] ?? 'initializing',
-                'created_at'   => $r['created_at'],
-                'updated_at'   => $r['updated_at'],
-                'progress'     => [
+                'id'                 => (string)$r['id'],
+                'project_name'       => $r['project_name'],
+                'website_url'        => $r['website_url'],
+                'status'             => $r['latest_scan_status'] ?? 'initializing',
+                'created_at'         => $r['created_at'],
+                'updated_at'         => $r['updated_at'],
+                'latest_scan_at'     => $r['latest_scan_at'] ?? $r['updated_at'],
+                'latest_scan_number' => !empty($r['latest_scan_number']) ? (int)$r['latest_scan_number'] : 1,
+                'scan_count'         => !empty($r['scan_count']) ? (int)$r['scan_count'] : ($latestScanId ? 1 : 0),
+                'progress'           => [
                     'total_urls'        => $totalUrls,
                     'processed'         => $processed,
                     'clean'             => $cleanPages,

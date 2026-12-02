@@ -144,6 +144,21 @@ class ScanWorker
                 $logFn('INFO', "Resuming scan with {$totalUrls} existing URL(s) in queue", 'resume');
             }
 
+            // Check if scan was paused or cancelled during discovery
+            $currentScan = $this->scanRepo->getById($scanId);
+            if ($currentScan) {
+                if (in_array($currentScan['status'], ['cancel_requested', 'cancelled'], true)) {
+                    $this->scanRepo->markCancelled($scanId);
+                    $logFn('WARNING', 'Worker stopped cleanly on cancellation request after discovery.', 'worker');
+                    return;
+                }
+                if (in_array($currentScan['status'], ['pause_requested', 'paused'], true)) {
+                    $this->scanRepo->updateStatus($scanId, 'paused');
+                    $logFn('WARNING', 'Worker stopped cleanly on pause request after discovery.', 'worker');
+                    return;
+                }
+            }
+
             // ── PHASE 2: SEQUENTIAL SCANNING & DETECTION ────────────────────────
             $this->scanRepo->updateStatus($scanId, 'scanning');
             $logFn('INFO', 'Starting sequential content inspection...', 'scanning');
